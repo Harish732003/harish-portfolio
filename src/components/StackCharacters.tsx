@@ -1,4 +1,5 @@
-import { motion, useReducedMotion } from 'framer-motion'
+import { motion, useReducedMotion, useScroll, useSpring, useTransform } from 'framer-motion'
+import { useRef } from 'react'
 import stackCrew from '../assets/stack-crew.jpg'
 import { PORTFOLIO_CONFIG } from '../data/portfolio'
 
@@ -57,11 +58,25 @@ const PLACED_TOOLS: PlacedTool[] = [
 ]
 
 export function StackCharacters() {
+  const stageRef = useRef<HTMLDivElement | null>(null)
   const prefersReduced = useReducedMotion()
   const allTools = PORTFOLIO_CONFIG.stackGroups.flatMap((g) => g.items)
 
+  const { scrollYProgress } = useScroll({
+    target: stageRef,
+    offset: ['start 95%', 'end 15%'],
+  })
+  const smoothScroll = useSpring(scrollYProgress, {
+    stiffness: 120,
+    damping: 26,
+    restDelta: 0.001,
+  })
+  const artScale = useTransform(smoothScroll, [0, 0.5, 1], [0.97, 1, 1.02])
+  const badgesY = useTransform(smoothScroll, [0, 1], [28, -26])
+  const arcsY = useTransform(smoothScroll, [0, 1], [16, -14])
+
   return (
-    <div className="relative mx-auto max-w-6xl">
+    <div ref={stageRef} className="relative mx-auto max-w-6xl">
       {/* Desktop / Tablet: EXACT 16:9 Scene Matching Uploaded Reference */}
       <div className="relative hidden overflow-hidden rounded-3xl bg-white sm:block">
         <div
@@ -72,17 +87,19 @@ export function StackCharacters() {
             boxShadow: 'var(--shadow-card)',
           }}
         >
-          {/* Base 4-character studio render anchored flush to the bottom */}
-          <img
+          {/* Base 4-character studio render anchored flush to the bottom with scroll scale */}
+          <motion.img
             src={stackCrew}
             alt="Four minimalist 3D clay characters representing lead gen, Zoho ops, AI models, and build stacks"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-full w-full object-cover object-bottom"
+            style={prefersReduced ? undefined : { scale: artScale }}
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-full w-full origin-bottom object-cover object-bottom"
           />
 
           {/* Delicate dashed connecting arcs, tiny pearl spheres & 4-point sparkles */}
-          <svg
+          <motion.svg
             viewBox="0 0 1600 900"
             fill="none"
+            style={prefersReduced ? undefined : { y: arcsY }}
             className="pointer-events-none absolute inset-0 z-10 h-full w-full"
             aria-hidden="true"
           >
@@ -136,10 +153,13 @@ export function StackCharacters() {
               d="M 412 435 L 415 443 L 423 446 L 415 449 L 412 457 L 409 449 L 401 446 L 409 443 Z"
               fill="#CBD5E1"
             />
-          </svg>
+          </motion.svg>
 
-          {/* All 29 REAL tilted floating 3D logo tiles */}
-          <div className="absolute inset-0 z-20">
+          {/* All 29 REAL tilted floating 3D logo tiles with scroll parallax */}
+          <motion.div
+            style={prefersReduced ? undefined : { y: badgesY }}
+            className="absolute inset-0 z-20"
+          >
             {PLACED_TOOLS.map((tool, i) => (
               <motion.div
                 key={tool.name}
@@ -183,7 +203,7 @@ export function StackCharacters() {
                 </span>
               </motion.div>
             ))}
-          </div>
+          </motion.div>
         </div>
       </div>
 

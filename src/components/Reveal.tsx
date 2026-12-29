@@ -9,7 +9,7 @@ interface RevealProps {
   y?: number
 }
 
-export function Reveal({ children, className, style, delay = 0, y = 20 }: RevealProps) {
+export function Reveal({ children, className, style, delay = 0, y = 28 }: RevealProps) {
   const prefersReduced = useReducedMotion()
 
   if (prefersReduced) {
@@ -24,11 +24,11 @@ export function Reveal({ children, className, style, delay = 0, y = 20 }: Reveal
     <motion.div
       className={className}
       style={style}
-      initial={{ opacity: 0, y }}
-      whileInView={{ opacity: 1, y: 0 }}
+      initial={{ opacity: 0, y, scale: 0.97 }}
+      whileInView={{ opacity: 1, y: 0, scale: 1 }}
       viewport={{ once: true, amount: 0.14 }}
       transition={{
-        duration: 0.5,
+        duration: 0.62,
         delay,
         ease: [0.22, 1, 0.36, 1],
       }}

@@ -1,11 +1,24 @@
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring } from 'framer-motion'
 import { ArrowRight, CheckCircle2, ChevronDown } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { PORTFOLIO_CONFIG } from '../data/portfolio'
 import { Reveal } from './Reveal'
+import { ScrollParallax } from './ScrollParallax'
 import { TypewriterText } from './TypewriterText'
 
 export function ExperienceSection() {
+  const timelineRef = useRef<HTMLDivElement | null>(null)
+  const prefersReduced = useReducedMotion()
+  const { scrollYProgress } = useScroll({
+    target: timelineRef,
+    offset: ['start 85%', 'end 65%'],
+  })
+  const lineScale = useSpring(scrollYProgress, {
+    stiffness: 130,
+    damping: 26,
+    restDelta: 0.001,
+  })
+
   const [expanded, setExpanded] = useState<Record<string, boolean>>({
     'ORG LINKED India Pvt. Ltd.': true,
   })
@@ -15,15 +28,33 @@ export function ExperienceSection() {
 
   return (
     <div
+      ref={timelineRef}
       className="relative mt-12 ml-2 border-l pl-6 sm:ml-3 sm:pl-9"
-      style={{ borderColor: 'var(--border-strong)' }}
+      style={{ borderColor: 'var(--border)' }}
     >
+      {/* Scroll-drawn glowing accent timeline beam */}
+      <motion.span
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 bottom-0 -left-px w-[2px] origin-top rounded-full"
+        style={{
+          background: 'linear-gradient(180deg, var(--accent) 0%, var(--accent-bright) 100%)',
+          scaleY: prefersReduced ? 1 : lineScale,
+        }}
+      />
+
       <div className="space-y-7">
         {PORTFOLIO_CONFIG.experience.map((item, idx) => {
           const isOpen = Boolean(expanded[item.company])
           return (
-            <Reveal key={`${item.company}-${item.role}`} delay={idx * 0.04}>
-              <article className="relative">
+            <ScrollParallax
+              key={`${item.company}-${item.role}`}
+              yFrom={32 + idx * 8}
+              yTo={-10}
+              scaleFrom={0.97}
+              opacityFrom={0.45}
+            >
+              <Reveal delay={idx * 0.04}>
+                <article className="relative">
                 {/* Timeline dot */}
                 <span
                   aria-hidden="true"
@@ -202,6 +233,7 @@ export function ExperienceSection() {
                 </div>
               </article>
             </Reveal>
+          </ScrollParallax>
           )
         })}
       </div>

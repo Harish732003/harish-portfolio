@@ -1,4 +1,12 @@
-import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion'
+import {
+  AnimatePresence,
+  MotionConfig,
+  motion,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+} from 'framer-motion'
 import Lenis from 'lenis'
 import {
   ArrowRight,
@@ -13,6 +21,7 @@ import {
   Mail,
   MapPin,
   MessageSquare,
+  Play,
   Search,
   Sparkles,
   Workflow,
@@ -30,8 +39,10 @@ import { ApproachMindmap } from './components/ApproachMindmap'
 import { CaseStudyModal } from './components/CaseStudyModal'
 import { ExperienceSection } from './components/ExperienceSection'
 import { FlyersGallery } from './components/FlyersGallery'
+import { IntroVideoOverlay } from './components/IntroVideoOverlay'
 import { Navbar } from './components/Navbar'
 import { Reveal } from './components/Reveal'
+import { ScrollParallax } from './components/ScrollParallax'
 import { SilkGradientHero } from './components/SilkGradientHero'
 import { StackCharacters } from './components/StackCharacters'
 import { Toast } from './components/Toast'
@@ -87,6 +98,12 @@ function LinkedInIcon({ className }: { className?: string }) {
  */
 function CaseStudyVisual({ study, index }: { study: CaseStudy; index: number }) {
   const prefersReduced = useReducedMotion()
+  const visualRef = useRef<HTMLDivElement | null>(null)
+  const { scrollYProgress } = useScroll({
+    target: visualRef,
+    offset: ['start end', 'end start'],
+  })
+  const bgY = useTransform(scrollYProgress, [0, 1], [-22, 22])
   const img = index % 2 === 0 ? heroValley : footerValley
   const positions = [
     'object-center',
@@ -99,14 +116,16 @@ function CaseStudyVisual({ study, index }: { study: CaseStudy; index: number }) 
 
   return (
     <div
+      ref={visualRef}
       className="relative flex min-h-[290px] items-center justify-center overflow-hidden rounded-xl border p-5 sm:min-h-[340px] sm:p-8"
       style={{ borderColor: 'var(--border)' }}
     >
-      <img
+      <motion.img
         src={img}
         alt=""
         aria-hidden="true"
-        className={`absolute inset-0 h-full w-full object-cover ${positions[index % positions.length]} scale-105 transition-transform duration-700 group-hover:scale-110`}
+        style={prefersReduced ? undefined : { y: bgY }}
+        className={`absolute inset-0 h-[118%] w-full -top-[9%] object-cover ${positions[index % positions.length]} scale-105 transition-transform duration-700 group-hover:scale-110`}
       />
       <div
         aria-hidden="true"
@@ -317,6 +336,23 @@ function CaseStudyVisual({ study, index }: { study: CaseStudy; index: number }) 
 export default function App() {
   const prefersReduced = useReducedMotion()
   const lenisRef = useRef<Lenis | null>(null)
+  const heroRef = useRef<HTMLElement | null>(null)
+
+  const { scrollYProgress: heroProgress } = useScroll({
+    target: heroRef,
+    offset: ['start start', 'end start'],
+  })
+  const heroSmooth = useSpring(heroProgress, {
+    stiffness: 130,
+    damping: 28,
+    restDelta: 0.001,
+  })
+  const heroBgY = useTransform(heroSmooth, [0, 1], [0, 90])
+  const heroBgScale = useTransform(heroSmooth, [0, 1], [1, 1.07])
+  const heroCenterY = useTransform(heroSmooth, [0, 1], [0, -85])
+  const heroCenterScale = useTransform(heroSmooth, [0, 1], [1, 0.94])
+  const heroCenterOpacity = useTransform(heroSmooth, [0, 0.85], [1, 0.12])
+  const heroMetricsY = useTransform(heroSmooth, [0, 1], [0, -34])
 
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     if (typeof document !== 'undefined') {
@@ -327,6 +363,12 @@ export default function App() {
   const [activeSection, setActiveSection] = useState('work')
   const [selectedCategory, setSelectedCategory] = useState<CaseStudyCategory>('All')
   const [activeStudy, setActiveStudy] = useState<CaseStudy | null>(null)
+  const [showIntro, setShowIntro] = useState(() => {
+    if (typeof window !== 'undefined' && window.matchMedia) {
+      return !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    }
+    return true
+  })
   const [toastMessage, setToastMessage] = useState<string | null>(null)
   const [copiedKey, setCopiedKey] = useState<'email' | 'phone' | null>(null)
   const toastTimerRef = useRef<number | null>(null)
@@ -349,10 +391,10 @@ export default function App() {
     if (prefersReduced) return
 
     const lenis = new Lenis({
-      duration: 1.05,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      lerp: 0.08,
       smoothWheel: true,
-      touchMultiplier: 1.5,
+      wheelMultiplier: 0.95,
+      touchMultiplier: 1.4,
     })
     lenisRef.current = lenis
 
@@ -369,6 +411,21 @@ export default function App() {
       lenisRef.current = null
     }
   }, [prefersReduced])
+
+  // Lock Lenis during intro overlay or case study modal, and resize on layout filter changes
+  useEffect(() => {
+    const lenis = lenisRef.current
+    if (!lenis) return
+    if (showIntro || activeStudy) lenis.stop()
+    else lenis.start()
+  }, [showIntro, activeStudy])
+
+  useEffect(() => {
+    const lenis = lenisRef.current
+    if (!lenis) return
+    const t = window.setTimeout(() => lenis.resize(), 360)
+    return () => window.clearTimeout(t)
+  }, [selectedCategory])
 
   useEffect(() => {
     const ids = ['work', 'approach', 'experience', 'stack', 'samples', 'contact']
@@ -434,8 +491,18 @@ export default function App() {
     )
   }, [selectedCategory])
 
+  const handleCloseIntro = useCallback(() => {
+    setShowIntro(false)
+  }, [])
+
+  const handleReplayIntro = useCallback(() => {
+    setShowIntro(true)
+  }, [])
+
   return (
     <MotionConfig reducedMotion="user">
+      <IntroVideoOverlay open={showIntro} onComplete={handleCloseIntro} />
+
       <div
         id="top"
         className="min-h-screen"
@@ -449,11 +516,27 @@ export default function App() {
         />
 
         <main>
-          {/* MOBBIN-STYLE FULL-SCREEN HERO WITH SILK WEBGL GRADIENT */}
-          <section className="relative flex min-h-[calc(100svh-74px)] flex-col justify-between overflow-hidden px-4 pt-10 pb-8 sm:px-6 sm:pt-14 sm:pb-12 lg:px-8">
-            <SilkGradientHero theme={theme} />
+          {/* MOBBIN-STYLE FULL-SCREEN HERO WITH SILK WEBGL GRADIENT & LENIS PARALLAX */}
+          <section
+            ref={heroRef}
+            className="relative flex min-h-[calc(100svh-74px)] flex-col justify-between overflow-hidden px-4 pt-10 pb-8 sm:px-6 sm:pt-14 sm:pb-12 lg:px-8"
+          >
+            <motion.div
+              aria-hidden="true"
+              style={prefersReduced ? undefined : { y: heroBgY, scale: heroBgScale }}
+              className="pointer-events-none absolute inset-0"
+            >
+              <SilkGradientHero theme={theme} />
+            </motion.div>
 
-            <div className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center text-center">
+            <motion.div
+              style={
+                prefersReduced
+                  ? undefined
+                  : { y: heroCenterY, scale: heroCenterScale, opacity: heroCenterOpacity }
+              }
+              className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 flex-col items-center justify-center text-center"
+            >
               {/* Single H1 styled like Uploaded Image 1 */}
               <motion.h1
                 initial={{ opacity: 0, y: 18 }}
@@ -536,11 +619,24 @@ export default function App() {
                   <span>Download Resume</span>
                   <ArrowRight className="h-4 w-4" />
                 </a>
+
+                <button
+                  type="button"
+                  onClick={handleReplayIntro}
+                  className="card-premium inline-flex cursor-pointer items-center gap-2 rounded-full px-5 py-3 text-sm font-medium transition-transform hover:-translate-y-0.5"
+                  style={{ color: 'var(--fg)' }}
+                >
+                  <Play className="h-4 w-4" style={{ color: 'var(--accent)' }} />
+                  <span>Play Intro</span>
+                </button>
               </motion.div>
-            </div>
+            </motion.div>
 
             {/* Compact Impact Strip anchored neatly at the bottom of the hero viewport */}
-            <div className="relative z-10 mx-auto mt-10 grid w-full max-w-5xl grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+            <motion.div
+              style={prefersReduced ? undefined : { y: heroMetricsY }}
+              className="relative z-10 mx-auto mt-10 grid w-full max-w-5xl grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4"
+            >
               {PORTFOLIO_CONFIG.hero.metrics.map((metric, idx) => (
                 <motion.div
                   key={metric.label}
@@ -571,7 +667,7 @@ export default function App() {
                   </p>
                 </motion.div>
               ))}
-            </div>
+            </motion.div>
           </section>
 
           {/* CAPABILITIES: 3D PREMIUM ICONS */}
@@ -601,8 +697,16 @@ export default function App() {
 
               <div className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {PORTFOLIO_CONFIG.pillars.map((pillar, idx) => (
-                  <Reveal key={pillar.title} delay={idx * 0.05}>
-                    <article className="card-premium group flex h-full flex-col justify-between rounded-2xl p-6 hover:-translate-y-1">
+                  <ScrollParallax
+                    key={pillar.title}
+                    className="h-full"
+                    yFrom={32 + idx * 14}
+                    yTo={-10 - idx * 5}
+                    scaleFrom={0.95}
+                    opacityFrom={0.45}
+                  >
+                    <Reveal delay={idx * 0.05} className="h-full">
+                      <article className="card-premium group flex h-full flex-col justify-between rounded-2xl p-6 hover:-translate-y-1">
                       <div>
                         <span className="font-mono text-[11px]" style={{ color: 'var(--fg-faint)' }}>
                           {pillar.index}
@@ -658,6 +762,7 @@ export default function App() {
                       </div>
                     </article>
                   </Reveal>
+                  </ScrollParallax>
                 ))}
               </div>
             </div>
@@ -720,19 +825,25 @@ export default function App() {
               </Reveal>
 
               <div className="mt-14 space-y-6">
-                <AnimatePresence mode="popLayout">
+                <AnimatePresence mode="wait">
                   {filteredStudies.map((study, idx) => {
                     const reversed = idx % 2 === 1
                     return (
-                      <motion.article
-                        layout
+                      <ScrollParallax
                         key={study.id}
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, scale: 0.98 }}
-                        transition={{ duration: 0.35, delay: idx * 0.03, ease: [0.22, 1, 0.36, 1] }}
-                        className="card-premium group grid grid-cols-1 items-stretch gap-6 rounded-2xl p-4 sm:p-5 lg:grid-cols-12 lg:gap-8"
+                        yFrom={44}
+                        yTo={-14}
+                        scaleFrom={0.96}
+                        opacityFrom={0.5}
                       >
+                        <motion.article
+                          layout
+                          initial={{ opacity: 0, y: 20 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, scale: 0.98 }}
+                          transition={{ duration: 0.35, delay: idx * 0.03, ease: [0.22, 1, 0.36, 1] }}
+                          className="card-premium group grid grid-cols-1 items-stretch gap-6 rounded-2xl p-4 sm:p-5 lg:grid-cols-12 lg:gap-8"
+                        >
                         <div className={`lg:col-span-6 ${reversed ? 'lg:order-2' : 'lg:order-1'}`}>
                           <CaseStudyVisual study={study} index={idx} />
                         </div>
@@ -808,6 +919,7 @@ export default function App() {
                           </div>
                         </div>
                       </motion.article>
+                      </ScrollParallax>
                     )
                   })}
                 </AnimatePresence>
@@ -891,8 +1003,16 @@ export default function App() {
                 {PORTFOLIO_CONFIG.stackGroups.map((group, idx) => {
                   const Icon = STACK_GROUP_ICONS[group.category] ?? Layers
                   return (
-                    <Reveal key={group.category} delay={idx * 0.05}>
-                      <div className="card-soft h-full rounded-2xl p-6 hover:-translate-y-0.5">
+                    <ScrollParallax
+                      key={group.category}
+                      className="h-full"
+                      yFrom={28 + (idx % 2) * 18}
+                      yTo={-12 - (idx % 2) * 8}
+                      scaleFrom={0.96}
+                      opacityFrom={0.5}
+                    >
+                      <Reveal delay={idx * 0.05} className="h-full">
+                        <div className="card-soft h-full rounded-2xl p-6 hover:-translate-y-0.5">
                         <div className="flex items-center gap-3">
                           <span className="icon-well inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl">
                             <Icon className="h-[18px] w-[18px]" strokeWidth={1.85} />
@@ -932,6 +1052,7 @@ export default function App() {
                         </div>
                       </div>
                     </Reveal>
+                    </ScrollParallax>
                   )
                 })}
               </div>
@@ -1173,6 +1294,7 @@ export default function App() {
           className="px-3 pb-3 sm:px-5 sm:pb-5"
           style={{ backgroundColor: 'var(--bg)' }}
         >
+          <ScrollParallax yFrom={44} yTo={0} scaleFrom={0.95} opacityFrom={0.6} offset={['start 98%', 'end 98%']}>
           <div
             className="relative mx-auto max-w-[1480px] overflow-hidden rounded-3xl pt-8 sm:pt-10"
             style={{
@@ -1235,6 +1357,7 @@ export default function App() {
               </p>
             </div>
           </div>
+          </ScrollParallax>
         </footer>
 
         <CaseStudyModal study={activeStudy} onClose={() => setActiveStudy(null)} />

@@ -1,6 +1,6 @@
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion, useScroll, useSpring, useTransform } from 'framer-motion'
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { type FlyerItem, PORTFOLIO_CONFIG } from '../data/portfolio'
 
 function FlyerTile({
@@ -59,6 +59,23 @@ export function FlyersGallery() {
   const flyers = PORTFOLIO_CONFIG.flyers
   const [lightboxItem, setLightboxItem] = useState<FlyerItem | null>(null)
   const total = flyers.length
+  const galleryRef = useRef<HTMLDivElement | null>(null)
+  const prefersReduced = useReducedMotion()
+
+  const { scrollYProgress } = useScroll({
+    target: galleryRef,
+    offset: ['start 95%', 'end 15%'],
+  })
+  const smoothScroll = useSpring(scrollYProgress, {
+    stiffness: 120,
+    damping: 26,
+    restDelta: 0.001,
+  })
+  // Differential vertical parallax across the symmetrical arch columns
+  const outerColY = useTransform(smoothScroll, [0, 1], [54, -36])
+  const midOuterColY = useTransform(smoothScroll, [0, 1], [36, -24])
+  const midInnerColY = useTransform(smoothScroll, [0, 1], [20, -12])
+  const centerColY = useTransform(smoothScroll, [0, 1], [8, -4])
 
   useEffect(() => {
     if (!lightboxItem) return
@@ -82,52 +99,64 @@ export function FlyersGallery() {
   }, [lightboxItem, flyers, total])
 
   return (
-    <div>
+    <div ref={galleryRef}>
       {/* Desktop: Symmetrical 8-column staggered arch collage (2+2+1+1+1+1+2+2 = 12 flyers) */}
       <div className="mx-auto hidden max-w-[1340px] grid-cols-8 items-start gap-3 lg:grid xl:gap-4">
         {/* Col 1 */}
-        <div className="space-y-3 pt-14 xl:space-y-4">
+        <motion.div
+          style={prefersReduced ? undefined : { y: outerColY }}
+          className="space-y-3 pt-14 xl:space-y-4"
+        >
           <FlyerTile flyer={flyers[0]} aspectClass="aspect-[3/4]" delay={0.04} onSelect={setLightboxItem} />
           <FlyerTile flyer={flyers[1]} aspectClass="aspect-[3/4]" delay={0.1} onSelect={setLightboxItem} />
-        </div>
+        </motion.div>
 
         {/* Col 2 */}
-        <div className="space-y-3 pt-7 xl:space-y-4">
+        <motion.div
+          style={prefersReduced ? undefined : { y: midOuterColY }}
+          className="space-y-3 pt-7 xl:space-y-4"
+        >
           <FlyerTile flyer={flyers[2]} aspectClass="aspect-[3/4]" delay={0.06} onSelect={setLightboxItem} />
           <FlyerTile flyer={flyers[3]} aspectClass="aspect-[3/4]" delay={0.12} onSelect={setLightboxItem} />
-        </div>
+        </motion.div>
 
         {/* Col 3 (tall) */}
-        <div className="pt-12">
+        <motion.div style={prefersReduced ? undefined : { y: midInnerColY }} className="pt-12">
           <FlyerTile flyer={flyers[4]} aspectClass="aspect-[2.7/4]" delay={0.08} onSelect={setLightboxItem} />
-        </div>
+        </motion.div>
 
         {/* Col 4 (center-left hero tallest, raised) */}
-        <div className="pt-2">
+        <motion.div style={prefersReduced ? undefined : { y: centerColY }} className="pt-2">
           <FlyerTile flyer={flyers[5]} aspectClass="aspect-[2.6/4]" delay={0.02} onSelect={setLightboxItem} />
-        </div>
+        </motion.div>
 
         {/* Col 5 (center-right hero tallest, raised) */}
-        <div className="pt-2">
+        <motion.div style={prefersReduced ? undefined : { y: centerColY }} className="pt-2">
           <FlyerTile flyer={flyers[6]} aspectClass="aspect-[2.6/4]" delay={0.04} onSelect={setLightboxItem} />
-        </div>
+        </motion.div>
 
         {/* Col 6 (tall) */}
-        <div className="pt-12">
+        <motion.div style={prefersReduced ? undefined : { y: midInnerColY }} className="pt-12">
           <FlyerTile flyer={flyers[7]} aspectClass="aspect-[2.7/4]" delay={0.08} onSelect={setLightboxItem} />
-        </div>
+        </motion.div>
 
         {/* Col 7 */}
-        <div className="space-y-3 pt-7 xl:space-y-4">
+        <motion.div
+          style={prefersReduced ? undefined : { y: midOuterColY }}
+          className="space-y-3 pt-7 xl:space-y-4"
+        >
           <FlyerTile flyer={flyers[8]} aspectClass="aspect-[3/4]" delay={0.06} onSelect={setLightboxItem} />
           <FlyerTile flyer={flyers[9]} aspectClass="aspect-[3/4]" delay={0.12} onSelect={setLightboxItem} />
-        </div>
+        </motion.div>
 
         {/* Col 8 */}
-        <div className="space-y-3 pt-14 xl:space-y-4">
+        <motion.div
+          style={prefersReduced ? undefined : { y: outerColY }}
+          className="space-y-3 pt-14 xl:space-y-4"
+        >
           <FlyerTile flyer={flyers[10]} aspectClass="aspect-[3/4]" delay={0.04} onSelect={setLightboxItem} />
           <FlyerTile flyer={flyers[11]} aspectClass="aspect-[3/4]" delay={0.1} onSelect={setLightboxItem} />
-        </div>
+        </motion.div>
       </div>
 
       {/* Tablet / Mobile: Crisp staggered 3-column grid (2-column on very narrow phones) */}
